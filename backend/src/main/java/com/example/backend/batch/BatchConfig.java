@@ -313,21 +313,9 @@ public class BatchConfig {
             public void write(Chunk<? extends List<Employee>> chunk) throws Exception {
                 // chunk.getItems()는 List<List<Student>> 형태이지만, 현재 ItemReader가 한 번에 전체 리스트를 반환하므로, 리스트는 단 하나의 아이템(전체 직원 목록)만 가짐
                 List<Employee> employeeList = chunk.getItems().get(0);
-                // TODO 유민 : 중복 체크 processor 에서 처리되도록 하기
-                // 중복 학번 체크 후 새로운 직원만 저장
-                List<Employee> newEmployees = employeeList.stream()
-                        .filter(employee -> {
-                            if (!employeeRepository.existsByEmployeeNo(employee.getEmployeeNo())) {
-                                return true; // 저장할 직원
-                            } else {
-                                log.info("Employee already exists, skipping: {}", employee.getEmployeeNo());
-                                return false; // 스킵할 직원
-                            }
-                        })
-                        .collect(Collectors.toList());
 
-                employeeRepository.saveAll(newEmployees);
-                log.info("Saved {} new employees to database", newEmployees.size());
+                employeeRepository.saveAll(employeeList);
+                log.info("Saved {} new employees to database", employeeList.size());
             }
         };
     }
