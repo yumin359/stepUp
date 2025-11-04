@@ -2,13 +2,16 @@ package com.example.backend.batch.employee.processor;
 
 import com.example.backend.batch.employee.dto.EmployeeCsvDto;
 import com.example.backend.batch.employee.entity.Employee;
+import com.example.backend.batch.employee.repository.EmployeeRepository;
 import com.example.backend.batch.employee.service.EmployeeNumberGenerator;
+import com.example.backend.batch.student.dto.StudentCsvDto;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.batch.item.ItemProcessor;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Component
 @RequiredArgsConstructor
@@ -16,6 +19,7 @@ import java.util.List;
 public class EmployeeItemProcessor implements ItemProcessor<List<EmployeeCsvDto>, List<Employee>> {
 
     private final EmployeeNumberGenerator employeeNumberGenerator;
+    private final EmployeeRepository employeeRepository;
 
     @Override
     public List<Employee> process(List<EmployeeCsvDto> csvDataList) throws Exception {
@@ -24,8 +28,26 @@ public class EmployeeItemProcessor implements ItemProcessor<List<EmployeeCsvDto>
         // 데이터 유효성 검사
         validateCsvData(csvDataList);
 
-        // 사번 생성 및 Student 엔티티 변환
-        List<Employee> employees = employeeNumberGenerator.generateEmployeeNumbers(csvDataList);
+        // 중복 체크 및 필터링 (CSV 단계에서)
+        List<EmployeeCsvDto> nonDuplicateCsvData = csvDataList.stream()
+                .filter(dto -> {
+                    boolean isDuplicate = employeeRepository.existsByNameAndBirthDateAndGender(
+                            dto.getName(),
+                            dto.getBirthDateAsLocalDate(),
+                            dto.getGender()
+                    );
+                    if (isDuplicate) {
+                        log.info("Duplicate employee found, skipping: {} ({})",
+                                dto.getName(), dto.getBirthDateAsLocalDate());
+                    }
+                    return !isDuplicate;
+                })
+                .collect(Collectors.toList());
+
+        log.info("After duplicate check: {} employees remaining", nonDuplicateCsvData.size());
+
+        // 사번 생성 및 Employee 엔티티 변환
+        List<Employee> employees = employeeNumberGenerator.generateEmployeeNumbers(nonDuplicateCsvData);
 
         log.info("Generated {} employee records with employee numbers", employees.size());
 

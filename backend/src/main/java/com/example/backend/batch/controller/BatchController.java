@@ -24,15 +24,26 @@ public class BatchController implements CommandLineRunner {
     @Override
     public void run(String... args) throws Exception {
 
-        boolean batch = false;
+        Scanner s = new Scanner(System.in);
 
-        if (batch) {
-            log.info("=== Backend Application Started ===");
-            log.info("Available commands:");
-            log.info("  'student batch' - Run student import batch");
-            log.info("  'employee batch' - Run employee import batch");
-            log.info("  'exit' - Shutdown application");
-            log.info("=====================================");
+        log.info("=== Backend Application Started ===");
+        System.out.print("배치 실행을 하시겠습니까? (yes/no): ");
+        String startCommand = s.nextLine().trim().toLowerCase();
+
+        if (!startCommand.equals("yes")) {
+            System.out.println("배치 실행을 건너뜁니다.");
+            return;
+        }
+
+        boolean continueBatch = true;
+
+        while (continueBatch) {
+            System.out.println("=== Backend Application Started ===");
+            System.out.println("Available commands:");
+            System.out.println("  'student batch' - Run student import batch");
+            System.out.println("  'employee batch' - Run employee import batch");
+            System.out.println("  'exit' - Shutdown batchController");
+            System.out.println("=====================================");
 
             Scanner scanner = new Scanner(System.in);
 
@@ -50,17 +61,23 @@ public class BatchController implements CommandLineRunner {
                         break;
 
                     case "exit":
-                        log.info("Shutting down application...");
-                        System.exit(0);
-                        break;
-
-                    case "help":
-                        printHelp();
+                        log.info("Shutting down batchController...");
+                        continueBatch = false;
+                        System.out.println("배치 실행을 종료합니다.");
                         break;
 
                     default:
                         log.warn("Unknown command: '{}'. Type 'help' for available commands.", command);
                         break;
+                }
+
+                // 배치 실행 후 추가 질문
+                System.out.print("다른 배치를 실행하시겠습니까? (yes/no): ");
+                String again = scanner.nextLine().trim().toLowerCase();
+                if (!again.equals("yes")) {
+                    continueBatch = false;
+                    System.out.println("배치 실행을 종료합니다.");
+                    break;
                 }
             }
         }
@@ -90,14 +107,6 @@ public class BatchController implements CommandLineRunner {
         } catch (Exception e) {
             log.error("❌ Error running batch job", e);
         }
-    }
-
-    private void printHelp() {
-        log.info("Available commands:");
-        log.info("  student batch - Run student import batch job");
-        log.info("  employee batch - Run employee import batch job");
-        log.info("  help  - Show this help message");
-        log.info("  exit  - Shutdown the application");
     }
 
     private void runEmployeeImportBatch() {
