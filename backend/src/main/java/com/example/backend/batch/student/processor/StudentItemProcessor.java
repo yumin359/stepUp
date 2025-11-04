@@ -2,6 +2,7 @@ package com.example.backend.batch.student.processor;
 
 import com.example.backend.batch.student.dto.StudentCsvDto;
 import com.example.backend.batch.student.entity.Student;
+import com.example.backend.batch.student.repository.StudentRepository;
 import com.example.backend.batch.student.service.StudentNumberGenerator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -9,6 +10,7 @@ import org.springframework.batch.item.ItemProcessor;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Component
 @RequiredArgsConstructor
@@ -16,6 +18,7 @@ import java.util.List;
 public class StudentItemProcessor implements ItemProcessor<List<StudentCsvDto>, List<Student>> {
 
     private final StudentNumberGenerator studentNumberGenerator;
+    private final StudentRepository studentRepository;
 
     @Override
     public List<Student> process(List<StudentCsvDto> csvDataList) throws Exception {
@@ -24,9 +27,26 @@ public class StudentItemProcessor implements ItemProcessor<List<StudentCsvDto>, 
         // 데이터 유효성 검사
         validateCsvData(csvDataList);
 
-        // 학번 생성 및 Student 엔티티 변환
-        List<Student> students = studentNumberGenerator.generateStudentNumbers(csvDataList);
+        // 중복 체크 및 필터링 (CSV 단계에서)
+        List<StudentCsvDto> nonDuplicateCsvData = csvDataList.stream()
+                .filter(dto -> {
+                    boolean isDuplicate = studentRepository.existsByNameAndBirthDateAndGender(
+                            dto.getName(),
+                            dto.getBirthDateAsLocalDate(),
+                            dto.getGender()
+                    );
+                    if (isDuplicate) {
+                        log.info("Duplicate student found, skipping: {} ({})",
+                                dto.getName(), dto.getBirthDateAsLocalDate());
+                    }
+                    return !isDuplicate;
+                })
+                .collect(Collectors.toList());
 
+        log.info("After duplicate check: {} students remaining", nonDuplicateCsvData.size());
+
+        // 학번 생성 및 Student 엔티티 변환
+        List<Student> students = studentNumberGenerator.generateStudentNumbers(nonDuplicateCsvData);
         log.info("Generated {} student records with student numbers", students.size());
 
         // 생성된 학번 로그 (샘플)
